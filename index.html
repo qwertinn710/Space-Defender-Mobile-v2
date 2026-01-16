@@ -1,0 +1,1767 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Space Defender</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+            -webkit-user-select: none;
+            -moz-user-select: none;
+            -ms-user-select: none;
+            user-select: none;
+            touch-action: manipulation;
+        }
+
+        body {
+            background: #000;
+            overflow: hidden;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            position: fixed;
+            width: 100%;
+            height: 100%;
+        }
+
+        /* Определяем мобильное устройство */
+        @media (max-width: 768px) {
+            body:after {
+                content: 'mobile';
+                display: none;
+            }
+        }
+
+        /* Основной контейнер игры */
+        #game-container {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+        }
+
+        /* Канвас игры */
+        #game {
+            display: block;
+            background: #111;
+            border: 2px solid #0ff;
+            border-radius: 10px;
+            max-width: 100%;
+            max-height: 100%;
+            touch-action: none;
+        }
+
+        /* Интерфейс игры */
+        #ui {
+            position: fixed;
+            top: 10px;
+            left: 10px;
+            color: #0ff;
+            font: 16px monospace;
+            background: rgba(0, 0, 0, 0.8);
+            padding: 10px;
+            border-radius: 8px;
+            border: 1px solid #0ff;
+            z-index: 100;
+            max-width: calc(100% - 20px);
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        /* Главное меню */
+        #main-menu {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.95);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+            padding: 20px;
+            overflow-y: auto;
+        }
+
+        .menu-title {
+            color: #0ff;
+            font-size: clamp(32px, 8vw, 60px);
+            margin-bottom: 30px;
+            text-align: center;
+            text-shadow: 0 0 10px #0ff;
+            animation: pulse 2s infinite;
+            width: 100%;
+        }
+
+        .menu-buttons {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            width: 100%;
+            max-width: 500px;
+            gap: 15px;
+        }
+
+        .menu-btn {
+            padding: 18px 30px;
+            background: linear-gradient(45deg, #0ff, #08f);
+            color: #000;
+            border: none;
+            font-size: clamp(18px, 4vw, 24px);
+            cursor: pointer;
+            border-radius: 15px;
+            transition: all 0.3s;
+            font-weight: bold;
+            width: 100%;
+            text-align: center;
+            box-shadow: 0 5px 15px rgba(0, 255, 255, 0.3);
+        }
+
+        .menu-btn:hover, .menu-btn:active {
+            background: linear-gradient(45deg, #ff0, #f80);
+            transform: scale(1.05);
+            box-shadow: 0 5px 20px rgba(255, 255, 0, 0.4);
+        }
+
+        .boss-btn {
+            background: linear-gradient(45deg, #f00, #f90) !important;
+            color: #fff !important;
+        }
+
+        /* Управление для мобильных */
+        #mobile-controls {
+            position: fixed;
+            bottom: 20px;
+            left: 0;
+            width: 100%;
+            padding: 15px;
+            display: none;
+            z-index: 200;
+            pointer-events: none;
+        }
+
+        .controls-row {
+            display: flex;
+            justify-content: space-between;
+            width: 100%;
+            margin-bottom: 15px;
+        }
+
+        /* Кнопки управления */
+        .control-btn {
+            width: 70px;
+            height: 70px;
+            background: rgba(0, 0, 0, 0.7);
+            border: 3px solid #0ff;
+            border-radius: 50%;
+            color: #0ff;
+            font-size: 24px;
+            font-weight: bold;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            user-select: none;
+            touch-action: manipulation;
+            pointer-events: auto;
+            transition: all 0.2s;
+            box-shadow: 0 4px 10px rgba(0, 0, 0, 0.5);
+        }
+
+        .control-btn:active {
+            background: rgba(0, 255, 255, 0.3);
+            transform: scale(0.95);
+        }
+
+        .control-btn-large {
+            width: 100px;
+            height: 100px;
+            font-size: 40px;
+        }
+
+        .control-btn-rotate {
+            background: rgba(255, 100, 0, 0.7);
+            border-color: #f90;
+            color: #fff;
+        }
+
+        .control-btn-shoot {
+            background: rgba(255, 0, 0, 0.7);
+            border-color: #f00;
+            color: #fff;
+        }
+
+        .control-btn-shoot:active {
+            background: rgba(255, 0, 0, 0.9);
+        }
+
+        /* Джойстик для движения */
+        #joystick-area {
+            position: fixed;
+            left: 20px;
+            bottom: 20px;
+            width: 180px;
+            height: 180px;
+            border-radius: 50%;
+            background: rgba(0, 0, 0, 0.5);
+            border: 2px solid #0ff;
+            display: none;
+            z-index: 150;
+            pointer-events: none;
+        }
+
+        #joystick {
+            position: absolute;
+            width: 80px;
+            height: 80px;
+            background: rgba(0, 255, 255, 0.3);
+            border: 2px solid #0ff;
+            border-radius: 50%;
+            left: 50px;
+            top: 50px;
+            pointer-events: auto;
+            touch-action: none;
+            transition: background 0.2s;
+        }
+
+        #joystick:active {
+            background: rgba(0, 255, 255, 0.5);
+        }
+
+        /* Настройки для мобильных */
+        #mobile-settings {
+            position: fixed;
+            top: 10px;
+            right: 10px;
+            color: #0ff;
+            background: rgba(0, 0, 0, 0.8);
+            padding: 12px;
+            border: 2px solid #0ff;
+            border-radius: 10px;
+            display: none;
+            z-index: 100;
+            max-width: calc(100% - 20px);
+        }
+
+        .setting {
+            display: flex;
+            align-items: center;
+            margin: 8px 0;
+        }
+
+        .setting label {
+            margin-right: 8px;
+            font-size: 14px;
+            white-space: nowrap;
+        }
+
+        .setting select {
+            padding: 6px;
+            background: #222;
+            color: #0ff;
+            border: 1px solid #0ff;
+            border-radius: 5px;
+            font-size: 14px;
+            min-width: 0;
+            flex: 1;
+        }
+
+        .buttons-row {
+            display: flex;
+            gap: 8px;
+            margin-top: 12px;
+            flex-wrap: wrap;
+        }
+
+        .mobile-menu-btn {
+            padding: 8px 12px;
+            background: rgba(0, 255, 255, 0.3);
+            color: #0ff;
+            border: 1px solid #0ff;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 14px;
+            font-weight: bold;
+            transition: all 0.3s;
+            flex: 1;
+            text-align: center;
+            min-width: 60px;
+        }
+
+        .mobile-menu-btn:active {
+            background: rgba(0, 255, 255, 0.5);
+            transform: scale(0.95);
+        }
+
+        /* Пауза и магазин */
+        #pause, #shop, #achievements, #exit-menu {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(0, 0, 0, 0.95);
+            color: #0ff;
+            padding: 25px;
+            border: 3px solid #ff0;
+            border-radius: 15px;
+            display: none;
+            z-index: 500;
+            width: 90%;
+            max-width: 500px;
+            max-height: 80vh;
+            overflow-y: auto;
+        }
+
+        #pause {
+            text-align: center;
+            font-size: 48px;
+            color: #ff0;
+        }
+
+        .shop-item, .achievement-item {
+            margin: 12px 0;
+            padding: 15px;
+            border: 2px solid #0ff;
+            border-radius: 10px;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+
+        .shop-item:active, .achievement-item:active {
+            transform: scale(0.98);
+        }
+
+        .shop-item h3, .achievement-item h3 {
+            color: #ff0;
+            margin-bottom: 5px;
+            font-size: 18px;
+        }
+
+        /* Босс HP бар */
+        #boss-health-container {
+            position: fixed;
+            top: 60px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 90%;
+            max-width: 500px;
+            height: 30px;
+            background: #222;
+            border: 3px solid #f00;
+            border-radius: 15px;
+            display: none;
+            z-index: 300;
+        }
+
+        #boss-health-bar {
+            height: 100%;
+            background: linear-gradient(90deg, #f00, #f90);
+            border-radius: 12px;
+            transition: width 0.3s;
+        }
+
+        #boss-health-text {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            color: #fff;
+            font-weight: bold;
+            font-size: 16px;
+            text-shadow: 1px 1px 2px #000;
+            white-space: nowrap;
+        }
+
+        /* Система жестов */
+        #gesture-hint {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            color: #0ff;
+            background: rgba(0, 0, 0, 0.9);
+            padding: 20px;
+            border: 2px solid #0ff;
+            border-radius: 15px;
+            text-align: center;
+            display: none;
+            z-index: 1000;
+            max-width: 90%;
+        }
+
+        /* Рестарт */
+        #restart {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            padding: 20px 40px;
+            background: #f00;
+            color: #fff;
+            border: none;
+            border-radius: 15px;
+            display: none;
+            font-size: 24px;
+            cursor: pointer;
+            z-index: 400;
+            box-shadow: 0 5px 15px rgba(255, 0, 0, 0.5);
+        }
+
+        #restart:active {
+            transform: translate(-50%, -50%) scale(0.95);
+        }
+
+        /* Координаты касания для отладки */
+        #touch-coords {
+            position: fixed;
+            top: 50px;
+            right: 10px;
+            color: #0f0;
+            font-size: 12px;
+            display: none;
+        }
+
+        /* Анимации */
+        @keyframes pulse {
+            0% { text-shadow: 0 0 10px #0ff; }
+            50% { text-shadow: 0 0 20px #0ff, 0 0 30px #0ff; }
+            100% { text-shadow: 0 0 10px #0ff; }
+        }
+
+        /* Адаптивные стили */
+        @media (max-width: 480px) {
+            .control-btn {
+                width: 60px;
+                height: 60px;
+                font-size: 20px;
+            }
+            
+            .control-btn-large {
+                width: 80px;
+                height: 80px;
+                font-size: 32px;
+            }
+            
+            #joystick-area {
+                width: 150px;
+                height: 150px;
+            }
+            
+            #joystick {
+                width: 60px;
+                height: 60px;
+                left: 45px;
+                top: 45px;
+            }
+            
+            .menu-btn {
+                padding: 15px 20px;
+                font-size: 16px;
+            }
+            
+            #ui {
+                font-size: 14px;
+            }
+        }
+
+        @media (max-height: 600px) {
+            #mobile-controls {
+                bottom: 10px;
+            }
+            
+            .control-btn {
+                width: 55px;
+                height: 55px;
+                font-size: 18px;
+            }
+            
+            .control-btn-large {
+                width: 70px;
+                height: 70px;
+                font-size: 28px;
+            }
+        }
+
+        /* Портретный режим */
+        @media (orientation: portrait) {
+            #game {
+                width: 95vw;
+                height: 60vh;
+            }
+        }
+
+        /* Ландшафтный режим */
+        @media (orientation: landscape) {
+            #game {
+                width: 90vw;
+                height: 80vh;
+            }
+            
+            #mobile-controls {
+                bottom: 10px;
+                padding: 10px;
+            }
+            
+            .control-btn {
+                width: 55px;
+                height: 55px;
+            }
+            
+            #joystick-area {
+                width: 140px;
+                height: 140px;
+            }
+        }
+
+        /* Загрузка */
+        #loading {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            color: #0ff;
+            font-size: 20px;
+            z-index: 2000;
+        }
+    </style>
+</head>
+<body>
+    <!-- Экран загрузки -->
+    <div id="loading">Загрузка игры...</div>
+
+    <!-- Главное меню -->
+    <div id="main-menu">
+        <div class="menu-title">🚀 SPACE DEFENDER</div>
+        <div class="menu-buttons">
+            <button class="menu-btn" onclick="startGame('normal')">НАЧАТЬ ИГРУ</button>
+            <button class="menu-btn boss-btn" onclick="startBossFight()">⚔️ БИТВА С БОССОМ</button>
+            <button class="menu-btn" onclick="showControlsInfo()">🎮 УПРАВЛЕНИЕ</button>
+            <button class="menu-btn" onclick="toggleSettings()">⚙️ НАСТРОЙКИ</button>
+            <button class="menu-btn" onclick="showAchievements()">🏆 ДОСТИЖЕНИЯ</button>
+        </div>
+    </div>
+
+    <!-- Контейнер игры -->
+    <div id="game-container">
+        <canvas id="game"></canvas>
+        
+        <!-- Интерфейс -->
+        <div id="ui">Score: 0 | Wave: 1 | ❤️ 100</div>
+        
+        <!-- Джойстик для движения -->
+        <div id="joystick-area">
+            <div id="joystick"></div>
+        </div>
+        
+        <!-- Мобильные кнопки управления -->
+        <div id="mobile-controls">
+            <div class="controls-row">
+                <div class="control-btn control-btn-rotate" id="btn-rotate-left">←</div>
+                <div class="control-btn control-btn-shoot" id="btn-shoot">🔫</div>
+                <div class="control-btn control-btn-rotate" id="btn-rotate-right">→</div>
+            </div>
+        </div>
+        
+        <!-- Мобильные настройки -->
+        <div id="mobile-settings">
+            <div class="setting">
+                <label>Режим стрельбы:</label>
+                <select id="shoot-type" onchange="changeShootType()">
+                    <option value="auto">Авто</option>
+                    <option value="manual">Ручной</option>
+                </select>
+            </div>
+            <div class="setting">
+                <label>Сложность:</label>
+                <select id="difficulty-level" onchange="changeDifficulty()">
+                    <option value="easy">Лёгкий</option>
+                    <option value="normal">Средний</option>
+                    <option value="hard">Тяжелый</option>
+                    <option value="impossible">Невозможный</option>
+                </select>
+            </div>
+            <div class="buttons-row">
+                <div class="mobile-menu-btn" onclick="toggleShop()">🏪 Магазин</div>
+                <div class="mobile-menu-btn" onclick="togglePause()">⏸ Пауза</div>
+                <div class="mobile-menu-btn" onclick="showExitMenu()">🚪 Выход</div>
+            </div>
+        </div>
+        
+        <!-- Подсказка жестов -->
+        <div id="gesture-hint">
+            <h3>👆 Управление:</h3>
+            <p>• Касание экрана - движение корабля</p>
+            <p>• Кнопки по бокам - вращение</p>
+            <p>• Красная кнопка - выстрел</p>
+            <p>• Свайп вниз - пауза</p>
+            <button class="mobile-menu-btn" onclick="hideGestureHint()" style="margin-top: 15px;">ПОНЯТНО</button>
+        </div>
+    </div>
+
+    <!-- Магазин -->
+    <div id="shop">
+        <h2 style="color:#ff0;text-align:center;margin-bottom:20px;">🏪 МАГАЗИН УЛУЧШЕНИЙ</h2>
+        <div class="shop-item" id="shop-heal" onclick="buyHeal(100000)">
+            <h3>❤️ Полное лечение</h3>
+            <p>Цена: <span style="color:#ff0">100,000</span> очков</p>
+            <p>Восстанавливает здоровье до максимума</p>
+            <p style="color:#0f0;font-size:12px;" id="status-heal">Доступно</p>
+        </div>
+        <div class="shop-item" id="shop-double" onclick="buyUpgrade('double', 5000)">
+            <h3>⚡ Двойной выстрел</h3>
+            <p>Цена: <span style="color:#ff0">5,000</span> очков</p>
+            <p>Две параллельные пули</p>
+            <p style="color:#0f0;font-size:12px;" id="status-double">Не куплено</p>
+        </div>
+        <div class="shop-item" id="shop-triple" onclick="buyUpgrade('triple', 15000)">
+            <h3>⚡⚡⚡ Тройной выстрел</h3>
+            <p>Цена: <span style="color:#ff0">15,000</span> очков</p>
+            <p>Три пули с небольшим разбросом</p>
+            <p style="color:#0f0;font-size:12px;" id="status-triple">Не куплено</p>
+        </div>
+        <div class="shop-item" id="shop-spread" onclick="buyUpgrade('spread', 30000)">
+            <h3>🌪️ Веерный выстрел</h3>
+            <p>Цена: <span style="color:#ff0">30,000</span> очков</p>
+            <p>Пять пули веером в широком секторе</p>
+            <p style="color:#0f0;font-size:12px;" id="status-spread">Не куплено</p>
+        </div>
+        <div class="shop-item" id="shop-circle" onclick="buyUpgrade('circle', 150000)">
+            <h3>🌀 Выстрел вокруг себя</h3>
+            <p>Цена: <span style="color:#ff0">150,000</span> очков</p>
+            <p>8 пуль во все стороны одновременно</p>
+            <p style="color:#0f0;font-size:12px;" id="status-circle">Не куплено</p>
+        </div>
+        <button class="mobile-menu-btn" onclick="toggleShop()" style="margin-top:20px;width:100%;">ЗАКРЫТЬ</button>
+    </div>
+
+    <!-- Достижения -->
+    <div id="achievements">
+        <h2 style="color:#ff0;text-align:center;margin-bottom:20px;">🏆 ДОСТИЖЕНИЯ</h2>
+        <div class="achievement-item" id="achievement-boss">
+            <h3>👑 ПОКОРИТЕЛЬ ТИТАНА</h3>
+            <p>Победите босса "Титан" в битве</p>
+            <p style="color:#0f0;font-size:12px;" id="boss-status">🔒 Заблокировано</p>
+        </div>
+        <div class="achievement-item" id="achievement-skin">
+            <h3>🎨 ЗОЛОТОЙ СКИН</h3>
+            <p>Эксклюзивный золотой корабль</p>
+            <p style="color:#0f0;font-size:12px;" id="skin-status">🔒 Заблокировано</p>
+        </div>
+        <button class="mobile-menu-btn" onclick="hideAchievements()" style="margin-top:20px;width:100%;">НАЗАД</button>
+    </div>
+
+    <!-- Меню выхода -->
+    <div id="exit-menu">
+        <h2 style="color:#ff0;">🚪 ВЫХОД В МЕНЮ</h2>
+        <p style="color:#0ff;margin:20px 0;">Вы уверены, что хотите выйти?</p>
+        <p style="color:#f90;font-size:14px;">Весь прогресс в текущей игре будет потерян</p>
+        <div class="buttons-row">
+            <button class="mobile-menu-btn exit-yes" onclick="returnToMainMenu()">ДА, ВЫЙТИ</button>
+            <button class="mobile-menu-btn exit-no" onclick="hideExitMenu()">НЕТ, ОСТАТЬСЯ</button>
+        </div>
+    </div>
+
+    <!-- Пауза -->
+    <div id="pause">PAUSE</div>
+
+    <!-- Босс HP бар -->
+    <div id="boss-health-container">
+        <div id="boss-health-bar" style="width:100%"></div>
+        <div id="boss-health-text">👑 БОСС: 150/150 HP</div>
+    </div>
+
+    <!-- Рестарт -->
+    <button id="restart" onclick="init()">ИГРАТЬ СНОВА</button>
+
+    <!-- Для отладки -->
+    <div id="touch-coords"></div>
+
+    <script>
+        // Определяем мобильное устройство
+        const isMobile = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent);
+        const isTouchDevice = 'ontouchstart' in window || navigator.maxTouchPoints > 0;
+
+        // Элементы DOM
+        const c = document.getElementById('game');
+        const ctx = c.getContext('2d');
+        const gameContainer = document.getElementById('game-container');
+        const loadingScreen = document.getElementById('loading');
+        const mainMenu = document.getElementById('main-menu');
+        const mobileControls = document.getElementById('mobile-controls');
+        const joystickArea = document.getElementById('joystick-area');
+        const joystick = document.getElementById('joystick');
+        const mobileSettings = document.getElementById('mobile-settings');
+        const gestureHint = document.getElementById('gesture-hint');
+        const ui = document.getElementById('ui');
+
+        // Инициализация размеров
+        let canvasWidth, canvasHeight;
+        let isLandscape = window.innerWidth > window.innerHeight;
+        
+        function resizeCanvas() {
+            isLandscape = window.innerWidth > window.innerHeight;
+            const containerWidth = gameContainer.clientWidth;
+            const containerHeight = gameContainer.clientHeight;
+            
+            if (isLandscape) {
+                // Ландшафтный режим
+                canvasWidth = Math.min(containerWidth * 0.9, 1200);
+                canvasHeight = Math.min(containerHeight * 0.8, 800);
+            } else {
+                // Портретный режим
+                canvasWidth = Math.min(containerWidth * 0.95, 800);
+                canvasHeight = Math.min(containerHeight * 0.6, 600);
+            }
+            
+            c.width = canvasWidth;
+            c.height = canvasHeight;
+            
+            // Позиционируем элементы управления
+            if (isMobile) {
+                const buttonSize = Math.min(80, canvasWidth * 0.15);
+                document.querySelectorAll('.control-btn').forEach(btn => {
+                    btn.style.width = `${buttonSize}px`;
+                    btn.style.height = `${buttonSize}px`;
+                    btn.style.fontSize = `${buttonSize * 0.4}px`;
+                });
+                
+                const joystickSize = Math.min(180, canvasWidth * 0.3);
+                joystickArea.style.width = `${joystickSize}px`;
+                joystickArea.style.height = `${joystickSize}px`;
+                
+                const joystickInnerSize = joystickSize * 0.44;
+                joystick.style.width = `${joystickInnerSize}px`;
+                joystick.style.height = `${joystickInnerSize}px`;
+                joystick.style.left = `${(joystickSize - joystickInnerSize) / 2}px`;
+                joystick.style.top = `${(joystickSize - joystickInnerSize) / 2}px`;
+            }
+        }
+
+        // Инициализация игры
+        let gameStarted = false;
+        let bossFight = false;
+        let paused = false;
+        
+        // Настройки
+        let settings = {
+            shootType: isMobile ? 'manual' : 'auto',
+            fireRate: 'normal',
+            bulletType: 'single',
+            difficulty: 'easy',
+            controlType: isMobile ? 'touch' : 'mouse',
+            joystickEnabled: true,
+            showControls: true
+        };
+
+        // Игрок
+        let player = {
+            x: 0, y: 0,
+            size: 30,
+            hp: 100,
+            maxHp: 100,
+            score: 0,
+            wave: 1,
+            canShoot: true,
+            shootCooldown: 0,
+            maxCooldown: 300,
+            rotation: 0,
+            unlockedUpgrades: [],
+            hasGoldSkin: false,
+            achievements: {
+                bossDefeated: false,
+                goldenSkin: false
+            }
+        };
+
+        // Игровые объекты
+        let bullets = [], enemies = [], particles = [];
+        let boss = null;
+        
+        // Управление
+        let keys = {};
+        let touchPos = { x: 0, y: 0 };
+        let joystickPos = { x: 0, y: 0 };
+        let joystickActive = false;
+        let lastShotTime = 0;
+        let lastTouchTime = 0;
+        let touchCount = 0;
+        
+        // Константы
+        const SCORE_MULTIPLIER = 0.5;
+        const DIFFICULTY_SETTINGS = {
+            easy: { spawnRate: 0.02, hpMultiplier: 1.0, speedMultiplier: 1.0, maxEnemies: 5 },
+            normal: { spawnRate: 0.035, hpMultiplier: 1.5, speedMultiplier: 1.4, maxEnemies: 8 },
+            hard: { spawnRate: 0.05, hpMultiplier: 2.2, speedMultiplier: 1.8, maxEnemies: 12 },
+            impossible: { spawnRate: 0.08, hpMultiplier: 3.5, speedMultiplier: 2.5, maxEnemies: 20 }
+        };
+
+        // Загрузка игры
+        window.addEventListener('load', () => {
+            setTimeout(() => {
+                loadingScreen.style.display = 'none';
+                mainMenu.style.display = 'flex';
+                resizeCanvas();
+                
+                // Показываем подсказку для новых игроков
+                if (isMobile && !localStorage.getItem('spaceDefender_hintShown')) {
+                    setTimeout(() => {
+                        showGestureHint();
+                        localStorage.setItem('spaceDefender_hintShown', 'true');
+                    }, 1000);
+                }
+            }, 500);
+        });
+
+        // Ресайз окна
+        window.addEventListener('resize', resizeCanvas);
+        window.addEventListener('orientationchange', () => {
+            setTimeout(resizeCanvas, 100);
+        });
+
+        // Функции меню
+        function startGame(mode) {
+            mainMenu.style.display = 'none';
+            mobileSettings.style.display = 'none';
+            gameStarted = true;
+            bossFight = (mode === 'boss');
+            
+            if (isMobile) {
+                mobileControls.style.display = 'block';
+                if (settings.joystickEnabled) {
+                    joystickArea.style.display = 'block';
+                }
+            }
+            
+            init();
+        }
+
+        function startBossFight() {
+            startGame('boss');
+        }
+
+        function showControlsInfo() {
+            alert(`🎮 УПРАВЛЕНИЕ:\n\n${isMobile ? 
+                '• Касание экрана - движение корабля\n• Кнопки ← → - вращение\n• 🔫 - выстрел\n• Свайп вниз - пауза' : 
+                '• Мышь - движение\n• Ф/В или A/D - вращение\n• ЛКМ или ПРОБЕЛ - выстрел\n• P - пауза\n• B - магазин\n• ESC - выход'}`);
+        }
+
+        function toggleSettings() {
+            mobileSettings.style.display = mobileSettings.style.display === 'none' ? 'block' : 'none';
+        }
+
+        function toggleShop() {
+            const shop = document.getElementById('shop');
+            if (shop.style.display === 'block') {
+                shop.style.display = 'none';
+                paused = false;
+            } else {
+                shop.style.display = 'block';
+                paused = true;
+                updateShopDisplay();
+            }
+        }
+
+        function showAchievements() {
+            const achievements = document.getElementById('achievements');
+            achievements.style.display = 'block';
+            updateAchievementsDisplay();
+        }
+
+        function hideAchievements() {
+            document.getElementById('achievements').style.display = 'none';
+        }
+
+        function showExitMenu() {
+            if (!gameStarted) return;
+            paused = true;
+            document.getElementById('exit-menu').style.display = 'block';
+        }
+
+        function hideExitMenu() {
+            document.getElementById('exit-menu').style.display = 'none';
+            paused = false;
+        }
+
+        function returnToMainMenu() {
+            gameStarted = false;
+            bossFight = false;
+            paused = false;
+            
+            document.getElementById('exit-menu').style.display = 'none';
+            document.getElementById('pause').style.display = 'none';
+            document.getElementById('shop').style.display = 'none';
+            document.getElementById('boss-health-container').style.display = 'none';
+            document.getElementById('restart').style.display = 'none';
+            
+            mainMenu.style.display = 'flex';
+            mobileControls.style.display = 'none';
+            joystickArea.style.display = 'none';
+            mobileSettings.style.display = 'none';
+        }
+
+        function togglePause() {
+            if (!gameStarted) return;
+            paused = !paused;
+            document.getElementById('pause').style.display = paused ? 'block' : 'none';
+        }
+
+        // Подсказка жестов
+        function showGestureHint() {
+            gestureHint.style.display = 'block';
+        }
+
+        function hideGestureHint() {
+            gestureHint.style.display = 'none';
+        }
+
+        // Изменение настроек
+        function changeShootType() {
+            settings.shootType = document.getElementById('shoot-type').value;
+            player.canShoot = true;
+        }
+
+        function changeDifficulty() {
+            settings.difficulty = document.getElementById('difficulty-level').value;
+        }
+
+        // Физика
+        function distance(x1, y1, x2, y2) {
+            return Math.sqrt((x1 - x2) ** 2 + (y1 - y2) ** 2);
+        }
+
+        // Инициализация игры
+        function init() {
+            player = {
+                x: c.width / 2,
+                y: c.height / 2,
+                size: 30,
+                hp: 100,
+                maxHp: 100,
+                score: 0,
+                wave: 1,
+                canShoot: true,
+                shootCooldown: 0,
+                maxCooldown: 300,
+                rotation: 0,
+                unlockedUpgrades: [],
+                hasGoldSkin: player ? player.hasGoldSkin : false,
+                achievements: player ? player.achievements : {
+                    bossDefeated: false,
+                    goldenSkin: false
+                }
+            };
+            
+            bullets = [];
+            enemies = [];
+            particles = [];
+            boss = null;
+            lastShotTime = 0;
+            paused = false;
+            settings.bulletType = 'single';
+            
+            document.getElementById('restart').style.display = 'none';
+            document.getElementById('pause').style.display = 'none';
+            document.getElementById('shop').style.display = 'none';
+            document.getElementById('boss-health-container').style.display = 'none';
+            document.getElementById('exit-menu').style.display = 'none';
+            
+            if (bossFight) {
+                createBoss();
+            } else {
+                for (let i = 0; i < 3; i++) spawnEnemy();
+            }
+            
+            updateUI();
+        }
+
+        // Обновление интерфейса
+        function updateUI() {
+            ui.innerHTML = `Score: ${player.score} | Wave: ${player.wave} | ❤️ ${player.hp}/${player.maxHp}`;
+        }
+
+        // Создание босса
+        function createBoss() {
+            boss = {
+                x: c.width / 2,
+                y: c.height / 2,
+                size: 60,
+                speed: 2,
+                color: '#f90',
+                hp: 150,
+                maxHp: 150,
+                rotation: 0,
+                type: 'boss'
+            };
+            
+            player.x = 100;
+            player.y = 100;
+            
+            document.getElementById('boss-health-container').style.display = 'block';
+            updateBossHealthBar();
+            
+            setTimeout(() => {
+                alert("⚔️ БИТВА С БОССОМ НАЧАЛАСЬ!\n\n👑 Босс 'Титан' активирован\n💀 150 HP, 25 урона за касание\n🐌 В 2 раза медленнее\n🏆 Награда: золотой скин!");
+            }, 500);
+        }
+
+        function updateBossHealthBar() {
+            if (!boss) return;
+            const percent = (boss.hp / boss.maxHp) * 100;
+            document.getElementById('boss-health-bar').style.width = percent + '%';
+            document.getElementById('boss-health-text').textContent = `👑 БОСС: ${boss.hp}/${boss.maxHp} HP`;
+        }
+
+        // Обновление игрока
+        function updatePlayer() {
+            if (paused || !gameStarted) return;
+            
+            // Управление движением
+            let targetX = player.x;
+            let targetY = player.y;
+            
+            if (isMobile) {
+                if (joystickActive) {
+                    // Джойстик
+                    const speed = 5;
+                    targetX += joystickPos.x * speed;
+                    targetY += joystickPos.y * speed;
+                } else {
+                    // Касание
+                    const dx = touchPos.x - player.x;
+                    const dy = touchPos.y - player.y;
+                    const dist = Math.sqrt(dx * dx + dy * dy);
+                    const speed = 5;
+                    
+                    if (dist > 10) {
+                        targetX += dx / dist * speed;
+                        targetY += dy / dist * speed;
+                    }
+                }
+            } else {
+                // Мышь
+                const dx = touchPos.x - player.x;
+                const dy = touchPos.y - player.y;
+                const dist = Math.sqrt(dx * dx + dy * dy);
+                const speed = 5;
+                
+                if (dist > 10) {
+                    targetX += dx / dist * speed;
+                    targetY += dy / dist * speed;
+                }
+            }
+            
+            // Ограничение в пределах экрана
+            player.x = Math.max(player.size, Math.min(c.width - player.size, targetX));
+            player.y = Math.max(player.size, Math.min(c.height - player.size, targetY));
+            
+            // Вращение
+            const rotationSpeed = 0.08;
+            if (keys['ArrowLeft'] || keys['a'] || keys['ф'] || keys['rotateLeft']) {
+                player.rotation -= rotationSpeed;
+            }
+            if (keys['ArrowRight'] || keys['d'] || keys['в'] || keys['rotateRight']) {
+                player.rotation += rotationSpeed;
+            }
+            
+            // Стрельба
+            if (settings.shootType === 'auto' && Math.random() < 0.15) {
+                shoot();
+            }
+            
+            // Перезарядка
+            if (!player.canShoot) {
+                player.shootCooldown -= 16;
+                if (player.shootCooldown <= 0) {
+                    player.canShoot = true;
+                }
+            }
+        }
+
+        // Стрельба
+        function shoot() {
+            if (!player.canShoot || paused || !gameStarted) return;
+            
+            const now = Date.now();
+            if (now - lastShotTime < 300) return; // Ограничение скорострельности
+            
+            player.canShoot = false;
+            player.shootCooldown = 300;
+            lastShotTime = now;
+            
+            // Создание пуль в зависимости от типа оружия
+            switch (settings.bulletType) {
+                case 'single':
+                    createBullet(player.rotation);
+                    break;
+                case 'double':
+                    createBullet(player.rotation - 0.05);
+                    createBullet(player.rotation + 0.05);
+                    break;
+                case 'triple':
+                    createBullet(player.rotation - 0.1);
+                    createBullet(player.rotation);
+                    createBullet(player.rotation + 0.1);
+                    break;
+                case 'spread':
+                    for (let i = -2; i <= 2; i++) {
+                        createBullet(player.rotation + i * 0.15);
+                    }
+                    break;
+                case 'circle':
+                    for (let i = 0; i < 8; i++) {
+                        createBullet((i / 8) * Math.PI * 2);
+                    }
+                    break;
+            }
+            
+            createParticles(player.x, player.y, '#ff0', 5);
+        }
+
+        function createBullet(angle) {
+            const speed = 12;
+            const startX = player.x + Math.sin(angle) * 25;
+            const startY = player.y - Math.cos(angle) * 25;
+            
+            bullets.push({
+                x: startX,
+                y: startY,
+                vx: Math.sin(angle) * speed,
+                vy: -Math.cos(angle) * speed,
+                size: 8,
+                color: '#ff0',
+                life: 100
+            });
+        }
+
+        // Враги
+        function spawnEnemy() {
+            if (!gameStarted || bossFight) return;
+            
+            const side = Math.floor(Math.random() * 4);
+            let x, y;
+            
+            if (side === 0) { x = -30; y = Math.random() * c.height; }
+            else if (side === 1) { x = c.width + 30; y = Math.random() * c.height; }
+            else if (side === 2) { x = Math.random() * c.width; y = -30; }
+            else { x = Math.random() * c.width; y = c.height + 30; }
+            
+            const types = [
+                { size: 25, speed: 1.5, hp: 2, color: '#f00', type: 'scout' },
+                { size: 35, speed: 0.8, hp: 4, color: '#0f0', type: 'tank' },
+                { size: 20, speed: 2.0, hp: 1, color: '#ff0', type: 'assassin' }
+            ];
+            
+            const type = types[Math.floor(Math.random() * types.length)];
+            const diff = DIFFICULTY_SETTINGS[settings.difficulty];
+            
+            enemies.push({
+                x, y,
+                size: type.size,
+                speed: type.speed * diff.speedMultiplier,
+                color: type.color,
+                hp: type.hp * diff.hpMultiplier,
+                maxHp: type.hp * diff.hpMultiplier,
+                rotation: 0,
+                type: type.type
+            });
+        }
+
+        function updateEnemies() {
+            if (paused || !gameStarted) return;
+            
+            enemies.forEach(e => {
+                const dx = player.x - e.x;
+                const dy = player.y - e.y;
+                const dist = Math.sqrt(dx * dx + dy * dy);
+                
+                if (dist > 0) {
+                    e.x += dx / dist * e.speed;
+                    e.y += dy / dist * e.speed;
+                }
+                
+                e.rotation += 0.05;
+                
+                // Столкновение с игроком
+                if (distance(player.x, player.y, e.x, e.y) < player.size + e.size) {
+                    player.hp -= 10;
+                    e.hp = 0;
+                    createParticles(e.x, e.y, e.color, 20);
+                }
+            });
+            
+            enemies = enemies.filter(e => e.hp > 0);
+        }
+
+        // Босс
+        function updateBoss() {
+            if (!boss || paused || !gameStarted) return;
+            
+            const dx = player.x - boss.x;
+            const dy = player.y - boss.y;
+            const dist = Math.sqrt(dx * dx + dy * dy);
+            
+            if (dist > 0) {
+                boss.x += dx / dist * boss.speed;
+                boss.y += dy / dist * boss.speed;
+            }
+            
+            boss.rotation += 0.08;
+            
+            // Столкновение с игроком
+            if (distance(player.x, player.y, boss.x, boss.y) < player.size + boss.size) {
+                player.hp -= 25;
+                createParticles(player.x, player.y, '#f00', 20);
+            }
+            
+            updateBossHealthBar();
+            
+            if (boss.hp <= 0) {
+                defeatBoss();
+            }
+        }
+
+        function defeatBoss() {
+            player.achievements.bossDefeated = true;
+            player.achievements.goldenSkin = true;
+            player.hasGoldSkin = true;
+            
+            document.getElementById('boss-health-container').style.display = 'none';
+            createParticles(boss.x, boss.y, '#ff0', 100);
+            
+            alert("🎉 ПОБЕДА НАД БОССОМ!\n\n🏆 Достижение разблокировано!\n🎨 Золотой скин получен!");
+            
+            boss = null;
+            bossFight = false;
+            saveGame();
+        }
+
+        // Пули
+        function updateBullets() {
+            if (paused || !gameStarted) return;
+            
+            bullets.forEach(b => {
+                b.x += b.vx;
+                b.y += b.vy;
+                b.life--;
+                
+                // Попадание по боссу
+                if (boss && distance(b.x, b.y, boss.x, boss.y) < b.size + boss.size) {
+                    boss.hp--;
+                    b.life = 0;
+                    player.score += Math.floor(100 * SCORE_MULTIPLIER);
+                    createParticles(b.x, b.y, '#f90', 15);
+                }
+                
+                // Попадание по врагам
+                enemies.forEach(e => {
+                    if (distance(b.x, b.y, e.x, e.y) < b.size + e.size) {
+                        e.hp--;
+                        b.life = 0;
+                        player.score += Math.floor(50 * SCORE_MULTIPLIER);
+                        createParticles(b.x, b.y, b.color, 10);
+                        
+                        if (e.hp <= 0) {
+                            player.score += Math.floor(200 * SCORE_MULTIPLIER);
+                            createParticles(e.x, e.y, e.color, 30);
+                        }
+                    }
+                });
+            });
+            
+            bullets = bullets.filter(b => b.life > 0 && b.x > 0 && b.x < c.width && b.y > 0 && b.y < c.height);
+        }
+
+        // Частицы
+        function createParticles(x, y, color, count) {
+            for (let i = 0; i < count; i++) {
+                particles.push({
+                    x, y,
+                    vx: (Math.random() - 0.5) * 10,
+                    vy: (Math.random() - 0.5) * 10,
+                    color,
+                    life: 30,
+                    size: Math.random() * 5 + 2
+                });
+            }
+        }
+
+        function updateParticles() {
+            particles.forEach(p => {
+                p.x += p.vx;
+                p.y += p.vy;
+                p.life--;
+            });
+            particles = particles.filter(p => p.life > 0);
+        }
+
+        // Магазин
+        function updateShopDisplay() {
+            const upgrades = {
+                'double': player.unlockedUpgrades.includes('double'),
+                'triple': player.unlockedUpgrades.includes('triple'),
+                'spread': player.unlockedUpgrades.includes('spread'),
+                'circle': player.unlockedUpgrades.includes('circle')
+            };
+            
+            for (const type in upgrades) {
+                const status = document.getElementById(`status-${type}`);
+                if (upgrades[type]) {
+                    status.textContent = '✅ Куплено';
+                    status.style.color = '#0f0';
+                }
+            }
+            
+            const healStatus = document.getElementById('status-heal');
+            healStatus.textContent = player.hp >= player.maxHp ? '❌ Здоровье полное' : 'Доступно';
+            healStatus.style.color = player.hp >= player.maxHp ? '#f00' : '#0f0';
+        }
+
+        function buyUpgrade(type, cost) {
+            if (player.score >= cost && !player.unlockedUpgrades.includes(type)) {
+                player.score -= cost;
+                player.unlockedUpgrades.push(type);
+                settings.bulletType = type;
+                updateShopDisplay();
+                updateUI();
+            }
+        }
+
+        function buyHeal(cost) {
+            if (player.hp >= player.maxHp || player.score < cost) return;
+            player.score -= cost;
+            player.hp = player.maxHp;
+            createParticles(player.x, player.y, '#0f0', 50);
+            updateShopDisplay();
+            updateUI();
+        }
+
+        // Достижения
+        function updateAchievementsDisplay() {
+            const bossStatus = document.getElementById('boss-status');
+            const skinStatus = document.getElementById('skin-status');
+            
+            if (player.achievements.bossDefeated) {
+                bossStatus.textContent = '✅ Разблокировано';
+                bossStatus.style.color = '#0f0';
+            }
+            
+            if (player.achievements.goldenSkin) {
+                skinStatus.textContent = '✅ Разблокировано';
+                skinStatus.style.color = '#0f0';
+            }
+        }
+
+        // Сохранение игры
+        function saveGame() {
+            try {
+                localStorage.setItem('spaceDefender_save', JSON.stringify({
+                    player: player,
+                    settings: settings
+                }));
+            } catch (e) {
+                console.log('Ошибка сохранения:', e);
+            }
+        }
+
+        function loadGame() {
+            try {
+                const saved = localStorage.getItem('spaceDefender_save');
+                if (saved) {
+                    const data = JSON.parse(saved);
+                    if (data.player) player = data.player;
+                    if (data.settings) settings = data.settings;
+                }
+            } catch (e) {
+                console.log('Ошибка загрузки:', e);
+            }
+        }
+
+        // Основной игровой цикл
+        function gameLoop() {
+            if (player.hp <= 0 || !gameStarted) return;
+            
+            updatePlayer();
+            updateBullets();
+            updateEnemies();
+            updateParticles();
+            
+            if (bossFight && boss) {
+                updateBoss();
+            }
+            
+            // Спавн врагов
+            const diff = DIFFICULTY_SETTINGS[settings.difficulty];
+            if (!bossFight && enemies.length < diff.maxEnemies && Math.random() < diff.spawnRate && !paused) {
+                spawnEnemy();
+            }
+            
+            // Новая волна
+            if (!bossFight && enemies.length === 0 && !paused) {
+                player.wave++;
+                for (let i = 0; i < 2 + player.wave; i++) spawnEnemy();
+                createParticles(c.width / 2, c.height / 2, '#0ff', 50);
+            }
+            
+            updateUI();
+            
+            if (player.hp <= 0) {
+                document.getElementById('restart').style.display = 'block';
+                if (isMobile) {
+                    mobileControls.style.display = 'none';
+                    joystickArea.style.display = 'none';
+                }
+            }
+        }
+
+        // Отрисовка
+        function draw() {
+            if (!gameStarted) return;
+            
+            // Очистка
+            ctx.fillStyle = '#000';
+            ctx.fillRect(0, 0, c.width, c.height);
+            
+            // Звезды
+            for (let i = 0; i < 100; i++) {
+                const x = (player.x / 20 + i * 13) % c.width;
+                const y = (player.y / 20 + i * 17) % c.height;
+                const size = Math.sin(Date.now() / 1000 + i) * 0.5 + 1;
+                ctx.fillStyle = i % 3 === 0 ? '#fff' : i % 3 === 1 ? '#8af' : '#f8f';
+                ctx.fillRect(x, y, size, size);
+            }
+            
+            // Частицы
+            particles.forEach(p => {
+                ctx.globalAlpha = p.life / 30;
+                ctx.fillStyle = p.color;
+                ctx.beginPath();
+                ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+                ctx.fill();
+            });
+            ctx.globalAlpha = 1;
+            
+            // Враги
+            enemies.forEach(e => {
+                ctx.save();
+                ctx.translate(e.x, e.y);
+                ctx.rotate(e.rotation);
+                
+                ctx.fillStyle = e.color;
+                ctx.beginPath();
+                ctx.ellipse(0, -5, e.size * 0.8, e.size * 0.4, 0, 0, Math.PI * 2);
+                ctx.fill();
+                
+                ctx.beginPath();
+                ctx.ellipse(0, 5, e.size * 0.6, e.size * 0.3, 0, 0, Math.PI * 2);
+                ctx.fill();
+                
+                ctx.fillStyle = '#8af';
+                ctx.beginPath();
+                ctx.arc(0, -8, e.size * 0.4, 0, Math.PI * 2);
+                ctx.fill();
+                
+                ctx.restore();
+                
+                // Полоска здоровья
+                const hpPercent = e.hp / e.maxHp;
+                ctx.fillStyle = hpPercent > 0.5 ? '#0f0' : hpPercent > 0.2 ? '#ff0' : '#f00';
+                ctx.fillRect(e.x - 15, e.y - e.size - 20, 30 * hpPercent, 4);
+            });
+            
+            // Пули
+            bullets.forEach(b => {
+                ctx.strokeStyle = b.color;
+                ctx.lineWidth = 3;
+                ctx.beginPath();
+                ctx.moveTo(b.x, b.y);
+                ctx.lineTo(b.x - b.vx * 0.5, b.y - b.vy * 0.5);
+                ctx.stroke();
+            });
+            
+            // Босс
+            if (boss) {
+                ctx.save();
+                ctx.translate(boss.x, boss.y);
+                ctx.rotate(boss.rotation);
+                
+                ctx.fillStyle = boss.color;
+                ctx.beginPath();
+                ctx.ellipse(0, -10, boss.size * 0.9, boss.size * 0.6, 0, 0, Math.PI * 2);
+                ctx.fill();
+                
+                ctx.fillStyle = '#c80';
+                ctx.beginPath();
+                ctx.ellipse(0, 0, boss.size * 0.8, boss.size * 0.5, 0, 0, Math.PI * 2);
+                ctx.fill();
+                
+                ctx.fillStyle = '#f90';
+                ctx.beginPath();
+                ctx.ellipse(0, 10, boss.size * 0.7, boss.size * 0.4, 0, 0, Math.PI * 2);
+                ctx.fill();
+                
+                ctx.fillStyle = '#f00';
+                ctx.beginPath();
+                ctx.arc(0, -15, 12, 0, Math.PI * 2);
+                ctx.fill();
+                
+                ctx.restore();
+            }
+            
+            // Игрок
+            drawPlayer();
+        }
+
+        function drawPlayer() {
+            ctx.save();
+            ctx.translate(player.x, player.y);
+            ctx.rotate(player.rotation);
+            
+            // Золотой скин
+            if (player.hasGoldSkin) {
+                const gradient = ctx.createLinearGradient(-20, -25, 20, 25);
+                gradient.addColorStop(0, '#FFD700');
+                gradient.addColorStop(0.5, '#FFA500');
+                gradient.addColorStop(1, '#FF8C00');
+                ctx.fillStyle = gradient;
+            } else {
+                ctx.fillStyle = '#0ff';
+            }
+            
+            // Корабль
+            ctx.beginPath();
+            ctx.moveTo(0, -25);
+            ctx.lineTo(-15, 15);
+            ctx.lineTo(15, 15);
+            ctx.closePath();
+            ctx.fill();
+            
+            // Двигатель
+            ctx.fillStyle = '#f90';
+            ctx.beginPath();
+            ctx.moveTo(-10, 15);
+            ctx.lineTo(0, 25);
+            ctx.lineTo(10, 15);
+            ctx.closePath();
+            ctx.fill();
+            
+            // Здоровье
+            const hpPercent = player.hp / player.maxHp;
+            ctx.fillStyle = hpPercent > 0.5 ? '#0f0' : hpPercent > 0.2 ? '#ff0' : '#f00';
+            ctx.fillRect(-20, -40, 40 * hpPercent, 4);
+            
+            ctx.restore();
+        }
+
+        // ============================================
+        // УПРАВЛЕНИЕ ДЛЯ МОБИЛЬНЫХ УСТРОЙСТВ
+        // ============================================
+
+        // Инициализация управления
+        function initMobileControls() {
+            if (!isMobile) return;
+            
+            // Кнопки вращения
+            document.getElementById('btn-rotate-left').addEventListener('touchstart', (e) => {
+                e.preventDefault();
+                keys['rotateLeft'] = true;
+            });
+            
+            document.getElementById('btn-rotate-left').addEventListener('touchend', (e) => {
+                e.preventDefault();
+                keys['rotateLeft'] = false;
+            });
+            
+            document.getElementById('btn-rotate-right').addEventListener('touchstart', (e) => {
+                e.preventDefault();
+                keys['rotateRight'] = true;
+            });
+            
+            document.getElementById('btn-rotate-right').addEventListener('touchend', (e) => {
+                e.preventDefault();
+                keys['rotateRight'] = false;
+            });
+            
+            // Кнопка стрельбы
+            const shootBtn = document.getElementById('btn-shoot');
+            shootBtn.addEventListener('touchstart', (e) => {
+                e.preventDefault();
+                if (settings.shootType === 'manual') {
+                    shoot();
+                }
+            });
+            
+            shootBtn.addEventListener('touchmove', (e) => {
+                e.preventDefault();
+            });
+            
+            // Джойстик
+            let joystickStartX = 0, joystickStartY = 0;
+            
+            joystick.addEventListener('touchstart', (e) => {
+                e.preventDefault();
+                const touch = e.touches[0];
+                const rect = joystickArea.getBoundingClientRect();
+                joystickStartX = rect.left + joystickArea.clientWidth / 2;
+                joystickStartY = rect.top + joystickArea.clientHeight / 2;
+                joystickActive = true;
+                updateJoystick(touch.clientX, touch.clientY);
+            });
+            
+            document.addEventListener('touchmove', (e) => {
+                if (!joystickActive) return;
+                e.preventDefault();
+                const touch = e.touches[0];
+                updateJoystick(touch.clientX, touch.clientY);
+            });
+            
+            document.addEventListener('touchend', (e) => {
+                if (joystickActive) {
+                    joystickActive = false;
+                    joystickPos.x = 0;
+                    joystickPos.y = 0;
+                    joystick.style.transform = 'translate(0, 0)';
+                }
+            });
+            
+            function updateJoystick(x, y) {
+                const deltaX = x - joystickStartX;
+                const deltaY = y - joystickStartY;
+                const distance = Math.sqrt(deltaX * deltaX + deltaY * deltaY);
+                const maxDistance = joystickArea.clientWidth / 2 - joystick.clientWidth / 2;
+                
+                if (distance > maxDistance) {
+                    const angle = Math.atan2(deltaY, deltaX);
+                    joystickPos.x = Math.cos(angle);
+                    joystickPos.y = Math.sin(angle);
+                    joystick.style.transform = `translate(${Math.cos(angle) * maxDistance}px, ${Math.sin(angle) * maxDistance}px)`;
+                } else {
+                    joystickPos.x = deltaX / maxDistance;
+                    joystickPos.y = deltaY / maxDistance;
+                    joystick.style.transform = `translate(${deltaX}px, ${deltaY}px)`;
+                }
+            }
+            
+            // Касание для движения
+            c.addEventListener('touchstart', (e) => {
+                e.preventDefault();
+                const touch = e.touches[0];
+                const rect = c.getBoundingClientRect();
+                touchPos.x = touch.clientX - rect.left;
+                touchPos.y = touch.clientY - rect.top;
+                
+                // Двойное касание для стрельбы
+                const now = Date.now();
+                if (now - lastTouchTime < 300) {
+                    touchCount++;
+                    if (touchCount >= 2 && settings.shootType === 'manual') {
+                        shoot();
+                        touchCount = 0;
+                    }
+                } else {
+                    touchCount = 1;
+                }
+                lastTouchTime = now;
+            });
+            
+            c.addEventListener('touchmove', (e) => {
+                if (joystickActive) return;
+                e.preventDefault();
+                const touch = e.touches[0];
+                const rect = c.getBoundingClientRect();
+                touchPos.x = touch.clientX - rect.left;
+                touchPos.y = touch.clientY - rect.top;
+            });
+            
+            // Жест для паузы (свайп вниз)
+            let touchStartY = 0;
+            c.addEventListener('touchstart', (e) => {
+                touchStartY = e.touches[0].clientY;
+            });
+            
+            c.addEventListener('touchend', (e) => {
+                if (e.changedTouches[0].clientY - touchStartY > 100) {
+                    togglePause();
+                }
+            });
+        }
+
+        // ============================================
+        // УПРАВЛЕНИЕ ДЛЯ ПК
+        // ============================================
+
+        function initPCControls() {
+            // Мышь
+            c.addEventListener('mousemove', (e) => {
+                const rect = c.getBoundingClientRect();
+                touchPos.x = e.clientX - rect.left;
+                touchPos.y = e.clientY - rect.top;
+            });
+            
+            c.addEventListener('click', (e) => {
+                if (settings.shootType === 'manual') {
+                    shoot();
+                }
+            });
+            
+            // Клавиатура
+            window.addEventListener('keydown', (e) => {
+                const key = e.key.toLowerCase();
+                keys[key] = true;
+                
+                if (key === 'p' || key === 'з') {
+                    e.preventDefault();
+                    togglePause();
+                }
+                if (key === 'b' || key === 'и') {
+                    e.preventDefault();
+                    toggleShop();
+                }
+                if (key === 'escape') {
+                    e.preventDefault();
+                    showExitMenu();
+                }
+                if (key === ' ') {
+                    e.preventDefault();
+                    if (settings.shootType === 'manual') {
+                        shoot();
+                    }
+                }
+            });
+            
+            window.addEventListener('keyup', (e) => {
+                const key = e.key.toLowerCase();
+                keys[key] = false;
+            });
+        }
+
+        // Инициализация управления
+        if (isMobile) {
+            initMobileControls();
+        } else {
+            initPCControls();
+        }
+
+        // Загрузка сохраненной игры
+        loadGame();
+        
+        // Запуск игрового цикла
+        function mainLoop() {
+            gameLoop();
+            draw();
+            requestAnimationFrame(mainLoop);
+        }
+        
+        mainLoop();
+    </script>
+</body>
+</html>
